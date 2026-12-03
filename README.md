@@ -1,5 +1,7 @@
 # rex-content-processing-url-redaction
 
+Current release: `v0.1.0`. Versions follow rex-core's rule: [RELEASING.md](https://github.com/bric-digital/rex-core/blob/main/RELEASING.md).
+
 REX content processor that hides addresses in `rex-page-event` and `rex-browsing` records by allow, filter and domain-only lists from `rex-lists`, before a collector stores them.
 
 ## Overview

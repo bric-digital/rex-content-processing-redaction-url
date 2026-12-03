@@ -1,5 +1,6 @@
 {
   "name": "@bric/rex-content-processing-url-redaction",
+  "version": "0.1.0",
   "type": "module",
   "description": "REX content processor that hides web addresses in records by allow, filter and domain-only lists.",
   "exports": {
@@ -8,11 +9,12 @@
   "scripts": {
     "pretest": "node tests/scripts/build-test-bundle.js",
     "test": "playwright test",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "release:tag": "node scripts/tag-release.mjs"
   },
   "dependencies": {
     "@bric/rex-content-processing": "github:bric-digital/rex-content-processing",
-    "@bric/rex-core": "github:bric-digital/rex-core",
+    "@bric/rex-core": "github:bric-digital/rex-core#v0.1.0",
     "@bric/rex-lists": "github:bric-digital/rex-lists",
     "@bric/rex-types": "github:bric-digital/rex-types"
   },
