@@ -10,6 +10,7 @@ REX content processor that hides addresses in `rex-page-event` and `rex-browsing
 
 - Records named `rex-page-event`, `rex-browsing-visit`, `rex-browsing-opener` and `rex-browsing-page` are processed; every other record passes through unchanged.
 - On `rex-page-event` records the processor handles `url`, `title`, `previous_url` and `opener_url`. It adds `filtered`, `filtered_by_list`, `allowed_by_list`, `previous_url_filtered` and `opener_filtered`.
+- When a `rex-page-event` record's `url` is hidden, its link fields are hidden with it: `link_url` takes the same value as `url`, and `link_text` is removed. On a page whose address is kept, the link fields are kept.
 - On `rex-browsing-visit` the processor hides `url` and `title` by the same rules, and removes `domain` when the address is replaced by an allow or filter result (a domain-only result keeps it). On `rex-browsing-opener` and `rex-browsing-page` it hides `url`. A browsing record is never dropped: its times, `visit_id`, `referring_visit_id`, `tab_id` and `window_id` stay, so every visit still counts.
 - Until its configuration arrives, every address is hidden. Once the configuration sets `enabled` to anything but `true`, the processor unregisters and records pass through unchanged.
 - The processor returns a new record and never changes the record it receives, because rex-core gives the same message to every module.
@@ -50,7 +51,7 @@ This module reads the `content_processing_url_redaction` section of the configur
 Add the module to an extension's `package.json`:
 
 ```json
-"@bric/rex-content-processing-url-redaction": "github:bric-digital/rex-content-processing-url-redaction"
+"@bric/rex-content-processing-url-redaction": "github:bric-digital/rex-content-processing-redaction-url"
 ```
 
 and import its service-worker part:

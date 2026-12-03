@@ -42,7 +42,12 @@ export class REXContentProcessingUrlRedactionProcessor extends REXContentProcess
     const config = this.activeConfiguration()
     const redacted: PageEventRecord = { ...record }
 
-    await redactAddressFields(config, redacted)
+    const pageRedaction = await redactAddressFields(config, redacted)
+
+    if (pageRedaction.filtered) {
+      hideLinkFields(redacted, pageRedaction.url)
+    }
+
     await redactRelatedAddress(config, redacted, 'previous_url', 'previous_url_filtered')
     await redactRelatedAddress(config, redacted, 'opener_url', 'opener_filtered')
 
@@ -66,4 +71,12 @@ async function redactRelatedAddress(
 
   record[field] = redaction.url
   record[filteredField] = redaction.filtered
+}
+
+function hideLinkFields(record: PageEventRecord, hiddenPageAddress: string): void {
+  if (typeof record.link_url === 'string') {
+    record.link_url = hiddenPageAddress
+  }
+
+  delete record.link_text
 }

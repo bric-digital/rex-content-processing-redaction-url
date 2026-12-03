@@ -183,3 +183,36 @@ test.describe('Addresses of the previous page and the opener', () => {
     })
   }
 })
+
+test.describe('Links clicked on a page', () => {
+  const ALLOWED = 'https://kept.test'
+  const HIDDEN = 'https://hidden.test'
+
+  test('on a hidden page, the link address takes the page\'s hidden value and the link text is removed', async ({ serviceWorker }) => {
+    await addListEntry(serviceWorker, 'link-allow', 'kept.test', 'ALLOWED')
+    await startWith(serviceWorker, { allow_lists: ['link-allow'] })
+
+    const record = await persistedRecord(serviceWorker, {
+      name: 'rex-page-event', event_type: 'click', tab_id: 801, url: `${HIDDEN}/page`, title: 'Page',
+      link_url: `${ALLOWED}/target`, link_text: 'Read more', link_target: '_blank',
+    })
+
+    expect(record.url).toBe('CATEGORY:NOT_ON_ALLOWLIST')
+    expect(record.link_url).toBe('CATEGORY:NOT_ON_ALLOWLIST')
+    expect(record.link_text).toBeUndefined()
+    expect(record.link_target).toBe('_blank')
+  })
+
+  test('on an allowed page, the link address and text are kept', async ({ serviceWorker }) => {
+    await addListEntry(serviceWorker, 'link-allow', 'kept.test', 'ALLOWED')
+    await startWith(serviceWorker, { allow_lists: ['link-allow'] })
+
+    const record = await persistedRecord(serviceWorker, {
+      name: 'rex-page-event', event_type: 'click', tab_id: 802, url: `${ALLOWED}/page`, title: 'Page',
+      link_url: `${HIDDEN}/target`, link_text: 'Read more',
+    })
+
+    expect(record.link_url).toBe(`${HIDDEN}/target`)
+    expect(record.link_text).toBe('Read more')
+  })
+})
