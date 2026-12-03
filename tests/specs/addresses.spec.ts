@@ -125,8 +125,8 @@ test.describe('Address configuration', () => {
   test('before configuration arrives, the address is hidden', async ({ serviceWorker }) => {
     const configured = await serviceWorker.evaluate(() => self.rexContentProcessingUrlRedactionPlugin.config)
 
-    await serviceWorker.evaluate(() => {
-      self.dispatchEvent({ name: 'rex-page-event', event_type: 'tab_open', tab_id: -1, url: 'https://example.org/early', title: 'Early' })
+    await serviceWorker.evaluate(async () => {
+      await self.persistRecord({ name: 'rex-page-event', event_type: 'tab_open', tab_id: -1, url: 'https://example.org/early', title: 'Early' })
     })
     await expect.poll(() => recordsFor(serviceWorker, -1).then((records) => records.length)).toBe(1)
 
@@ -138,9 +138,9 @@ test.describe('Address configuration', () => {
   })
 })
 
-async function dispatchedRecord(serviceWorker, record) {
-  await serviceWorker.evaluate((given) => {
-    self.dispatchEvent(given)
+async function persistedRecord(serviceWorker, record) {
+  await serviceWorker.evaluate(async (given) => {
+    await self.persistRecord(given)
   }, record)
   await expect.poll(() => recordsFor(serviceWorker, record.tab_id).then((records) => records.length)).toBe(1)
 
@@ -161,7 +161,7 @@ test.describe('Addresses of the previous page and the opener', () => {
       await addListEntry(serviceWorker, 'related-allow', 'kept.test', 'ALLOWED')
       await startWith(serviceWorker, { allow_lists: ['related-allow'] })
 
-      const record = await dispatchedRecord(serviceWorker, {
+      const record = await persistedRecord(serviceWorker, {
         name: 'rex-page-event', event_type: eventType, tab_id: 701, url: `${ALLOWED}/now`, title: 'Now', [field]: `${HIDDEN}/before`,
       })
 
@@ -174,7 +174,7 @@ test.describe('Addresses of the previous page and the opener', () => {
       await addListEntry(serviceWorker, 'related-allow', 'kept.test', 'ALLOWED')
       await startWith(serviceWorker, { allow_lists: ['related-allow'] })
 
-      const record = await dispatchedRecord(serviceWorker, {
+      const record = await persistedRecord(serviceWorker, {
         name: 'rex-page-event', event_type: eventType, tab_id: 702, url: `${ALLOWED}/now`, title: 'Now', [field]: `${ALLOWED}/before`,
       })
 

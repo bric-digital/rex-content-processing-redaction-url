@@ -35,8 +35,8 @@ function visit(overrides = {}) {
 }
 
 async function processed(serviceWorker, record) {
-  await serviceWorker.evaluate((given) => {
-    self.dispatchEvent(given)
+  await serviceWorker.evaluate(async (given) => {
+    await self.persistRecord(given)
   }, record)
 
   await expect.poll(() => serviceWorker.evaluate(({ name, id }) => (
@@ -168,7 +168,7 @@ test.describe('other rex-browsing records', () => {
 
   test('a record that is not a page or browsing record passes through unchanged (control)', async ({ serviceWorker }) => {
     await startWith(serviceWorker, {})
-    const given = { name: 'pdk-app-event', event_name: 'rex-browsing-visit-ceiling-exceeded', visit_id: '53', event_details: { domain: 'hidden.test' } }
+    const given = { name: 'pdk-app-event', event_name: 'rex-browsing-visit-ceiling-exceeded', visit_id: '53', date: 1795015358162, event_details: { domain: 'hidden.test' } }
 
     const record = await processed(serviceWorker, given)
 

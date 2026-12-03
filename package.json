@@ -1,6 +1,6 @@
 {
   "name": "@bric/rex-content-processing-url-redaction",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "REX content processor that hides web addresses in records by allow, filter and domain-only lists.",
   "exports": {
@@ -13,13 +13,13 @@
     "release:tag": "node scripts/tag-release.mjs"
   },
   "dependencies": {
-    "@bric/rex-content-processing": "github:bric-digital/rex-content-processing",
-    "@bric/rex-core": "github:bric-digital/rex-core#v0.1.0",
-    "@bric/rex-lists": "github:bric-digital/rex-lists",
-    "@bric/rex-types": "github:bric-digital/rex-types"
+    "@bric/rex-content-processing": "github:bric-digital/rex-content-processing#messaging-refactor",
+    "@bric/rex-core": "github:bric-digital/rex-core#messaging-refactor",
+    "@bric/rex-lists": "github:bric-digital/rex-lists#messaging-refactor",
+    "@bric/rex-types": "github:bric-digital/rex-types#messaging-refactor"
   },
   "devDependencies": {
-    "@bric/rex-page-events": "github:bric-digital/rex-page-events",
+    "@bric/rex-page-events": "github:bric-digital/rex-page-events#messaging-refactor",
     "@playwright/test": "1.65.0",
     "express": "^5.3.0"
   },

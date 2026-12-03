@@ -1,4 +1,9 @@
-import { type REXConfiguration } from '@bric/rex-core/common'
+import {
+  type REXConfiguration,
+  type REXMessageResponse,
+  type REXWaitForConfigurationMessage,
+  type REXWaitForConfigurationMessageResponse,
+} from '@bric/rex-core/types'
 import rexCorePlugin, { REXServiceWorkerModule, registerREXModule } from '@bric/rex-core/service-worker'
 
 import { CONFIGURATION_DETAILS, CONFIGURATION_KEY } from './configuration.mjs'
@@ -25,11 +30,17 @@ class REXContentProcessingUrlRedactionModule extends REXServiceWorkerModule {
   }
 
   refreshConfiguration() {
-    rexCorePlugin.handleMessage({
+    const message: REXWaitForConfigurationMessage = {
       messageType: 'waitForConfiguration',
-      event: { timeout: CONFIGURATION_TIMEOUT_MS }
-    }, null, (configuration: REXConfiguration) => {
-      this.applyConfiguration(configuration)
+      timeoutMs: CONFIGURATION_TIMEOUT_MS,
+    }
+
+    rexCorePlugin.handleMessage(message, null, (responses: REXMessageResponse[]) => {
+      const reply = responses.find((response) => response.messageType === 'waitForConfiguration')
+
+      if (reply?.outcome === 'success') {
+        this.applyConfiguration((reply as REXWaitForConfigurationMessageResponse).configuration)
+      }
     })
   }
 
