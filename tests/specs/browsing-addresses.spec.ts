@@ -141,22 +141,35 @@ test.describe('rex-browsing-visit records without a usable address', () => {
     expect(await processed(serviceWorker, given)).toEqual(given)
   })
 
-  for (const [label, address] of [['an empty', ''], ['an invalid', 'not a url']]) {
-    test(`${label} url keeps its url and title`, async ({ serviceWorker }) => {
-      await startWith(serviceWorker, { lists: { 'browsing-allow': [listEntry('kept.test', 'ALLOWED')] }, allow_lists: ['browsing-allow'] })
+  test('an empty url keeps its url and title', async ({ serviceWorker }) => {
+    await startWith(serviceWorker, { lists: { 'browsing-allow': [listEntry('kept.test', 'ALLOWED')] }, allow_lists: ['browsing-allow'] })
 
-      const given = visit({ visit_id: '63', url: address })
-      const record = await processed(serviceWorker, given)
+    const given = visit({ visit_id: '63', url: '' })
+    const record = await processed(serviceWorker, given)
 
-      expect(record.url).toBe(address)
-      expect(record.title).toBe(given.title)
-      expect(record.filtered).toBe(false)
+    expect(record.url).toBe('')
+    expect(record.title).toBe(given.title)
+    expect(record.filtered).toBe(false)
 
-      for (const field of KEPT_FIELDS) {
-        expect(record[field]).toEqual(given[field])
-      }
-    })
-  }
+    for (const field of KEPT_FIELDS) {
+      expect(record[field]).toEqual(given[field])
+    }
+  })
+
+  test('an invalid url with an allow list is hidden as on no allow list and the visit is kept', async ({ serviceWorker }) => {
+    await startWith(serviceWorker, { lists: { 'browsing-allow': [listEntry('kept.test', 'ALLOWED')] }, allow_lists: ['browsing-allow'] })
+
+    const given = visit({ visit_id: '64', url: 'not a url' })
+    const record = await processed(serviceWorker, given)
+
+    expect(record.url).toBe('CATEGORY:NOT_ON_ALLOWLIST')
+    expect(record.title).toBe('')
+    expect(record.filtered).toBe(true)
+
+    for (const field of KEPT_FIELDS) {
+      expect(record[field]).toEqual(given[field])
+    }
+  })
 })
 
 test.describe('other rex-browsing records', () => {

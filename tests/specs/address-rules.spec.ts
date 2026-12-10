@@ -30,10 +30,16 @@ test.describe('Address rules', () => {
       .toMatchObject({ url: '', title: 'T', domain: '', filtered: false, failed: false })
   })
 
-  test('an address that is not a valid URL is unchanged and no list is consulted', async ({ serviceWorker }) => {
-    const result = await resolve(serviceWorker, { allow_lists: ['never-loaded'] }, 'not a url', 'T')
+  test('an address that is not a valid URL is unchanged when there is no allow list', async ({ serviceWorker }) => {
+    const result = await resolve(serviceWorker, {}, 'not a url', 'T')
 
     expect(result).toMatchObject({ url: 'not a url', title: 'T', domain: '', filtered: false, failed: false })
+  })
+
+  test('an address that is not a valid URL is not on the allow list and no list is consulted', async ({ serviceWorker }) => {
+    const result = await resolve(serviceWorker, { allow_lists: ['never-loaded'] }, 'not a url', 'T')
+
+    expect(result).toMatchObject({ url: 'CATEGORY:NOT_ON_ALLOWLIST', title: '', domain: '', filtered: true, failed: false })
   })
 
   test('a named list with no entries fails and leaves the address unchanged', async ({ serviceWorker }) => {

@@ -11,7 +11,8 @@ Collectors store records as they arrive, so a record that carries a web address 
 - A record is processed when its `name` (and its `event_name`, if the record type has one) matches a record type. When several record types match, the first one the record can be judged by is used: a type whose `url` field the record holds as a string, or a domain-only type whose `domain` field it holds as a non-empty string. Every other record passes through unchanged. The default record types are `rex-history-visit`, `rex-history-visit-aggregate`, `rex-page-event`, `rex-browsing-visit`, `rex-browsing-opener`, `rex-browsing-page` and the `pdk-app-event` visit ceiling events of `rex-history` and `rex-browsing` and its `rex-history-skipped` event.
 - A record is never dropped and no field is removed. Only the address fields named by its record type change, together with `filtered` and the list labels. Every record whose address is judged also carries a domain field afterwards.
 - Before the configuration arrives, every address becomes `CATEGORY:NO_CONFIGURATION`. When the configuration names lists and `rex-lists` has not finished loading the lists of the current configuration, every address becomes `CATEGORY:NO_CONFIGURATION` too; this includes the moments after a configuration change that alters lists. When it names no list, the rules run at once and every address is allowed.
-- When a list named in the configuration has no entries, or a lookup fails, the record passes through unchanged unless `on_failure` is `hide`, which replaces its addresses with `CATEGORY:REDACTION_FAILED`.
+- When a list named in the configuration has no entries (including a misspelled list name), or a lookup fails, its addresses become `CATEGORY:REDACTION_FAILED`, unless `on_failure` is `pass`, which leaves the record unchanged.
+- A record whose name matches no record type passes through unchanged. When it carries a string `url`, a warning naming the record is logged once.
 - A record whose address field is missing or is not a string passes through unchanged.
 - Only an explicit `enabled: false` turns the processor off: records then pass through unchanged. With a missing section, a section that is `null`, not an object or an array, or an object whose `enabled` is absent or not a boolean (a warning is logged when it is present), the processor is on and hides every address with `CATEGORY:NO_CONFIGURATION`, even after an earlier valid section. With `enabled: true` the rules apply.
 - The processor returns a new record and never changes the record it receives, because the event bus gives the same record to every module.
@@ -69,8 +70,9 @@ Rules, in this order:
 
 | Case | `url` | `title` | `domain` | Other fields |
 |---|---|---|---|---|
-| `url` is `''` or not a valid URL | unchanged | unchanged | `''` | `filtered: false` |
-| A named list has no entries, or a lookup throws | handled by `on_failure` | handled by `on_failure` | handled by `on_failure` | the record is unchanged, or `CATEGORY:REDACTION_FAILED` under `hide` |
+| `url` is `''`, or is not a valid URL and there is no allow list | unchanged | unchanged | `''` | `filtered: false` |
+| `url` is not a valid URL and there is an allow list | judged as on no allow list | judged as on no allow list | `''` | as for an address on no allow list |
+| A named list has no entries, or a lookup throws | handled by `on_failure` | handled by `on_failure` | handled by `on_failure` | `CATEGORY:REDACTION_FAILED` under `hide` (the default), or the record is unchanged under `pass` |
 | On a domain-only list | `''` | `''` | registered domain | `filtered: true`, `filtered_by_list`, `filtered_by_list_entry` when its pattern is the kept domain |
 | Allow lists named, no match, with `not_on_allowlist_behavior: "category"` (the default) | `CATEGORY:NOT_ON_ALLOWLIST` | `''` | `''` | `filtered: true`, `filtered_by_list: "NOT_ON_ALLOWLIST"` |
 | On a filter list | `CATEGORY:<category>` (`CATEGORY:null` without a category) | `''` | `''` | `filtered: true`, `filtered_by_list`, `allowed_by_list` if any, no `_entry` field |
@@ -93,9 +95,9 @@ This module reads the `content_processing_redaction_url` section of the configur
 | `allow_lists` | string[] | No | `[]` | Names of `rex-lists` lists whose addresses are kept. Every other address is handled by `not_on_allowlist_behavior`. With no lists, every address is allowed. |
 | `filter_lists` | string[] | No | `[]` | Names of `rex-lists` lists whose matching addresses become `CATEGORY:<category>`. |
 | `domain_only_lists` | string[] | No | `[]` | Matching addresses lose their address and title and keep their registered domain. |
-| `on_failure` | `pass` or `hide` | No | `pass` | Any other value is treated as `hide`. What happens to a record when a named list has no entries or a lookup fails: `pass` leaves it unchanged, `hide` replaces its addresses with `CATEGORY:REDACTION_FAILED`. |
+| `on_failure` | `pass` or `hide` | No | `hide` | Any other value is treated as `hide`. What happens to a record when a named list has no entries or a lookup fails: `pass` leaves it unchanged, `hide` replaces its addresses with `CATEGORY:REDACTION_FAILED`. |
 | `not_on_allowlist_behavior` | `category` or `domain_only` | No | `category` | Any other value is treated as `category`, and a warning is logged. What happens to an address that is on no allow list: `category` replaces it with `CATEGORY:NOT_ON_ALLOWLIST` and blanks its title and domain, `domain_only` replaces an address that is on a filter list with `CATEGORY:<category>` and otherwise blanks the address and title and keeps the registered domain. |
-| `record_types` | object[] | No | the default record types | Replaces the default record types. When it is not valid, or is an empty array, the defaults are used and a warning is logged; turn the processor off with `enabled: false`. |
+| `record_types` | object[] | No | the default record types | Adds to the default record types. A configured type with the same `name` and `event_name` as a default type replaces it. When it is not valid, or is an empty array, the defaults are used and a warning is logged; turn the processor off with `enabled: false`. |
 
 `config.sample.json` gives every field at its default.
 

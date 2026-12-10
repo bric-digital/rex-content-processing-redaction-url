@@ -211,6 +211,7 @@ function namesAnyList(config: REXContentProcessingRedactionUrlConfiguration): bo
 export class REXContentProcessingRedactionUrlProcessor extends REXContentProcessor {
   config: REXContentProcessingRedactionUrlConfiguration | null = null
   warnedListsNotLoaded = false
+  warnedUnknownNames: Set<string> = new Set()
 
   name(): string {
     return 'REXContentProcessingRedactionUrlProcessor'
@@ -243,6 +244,8 @@ export class REXContentProcessingRedactionUrlProcessor extends REXContentProcess
       const redactable = redactableRecordOf(this.config, content)
 
       if (redactable === null) {
+        this.warnIfUnknownWithAddress(content)
+
         return content
       }
 
@@ -252,6 +255,21 @@ export class REXContentProcessingRedactionUrlProcessor extends REXContentProcess
 
       return this.failureResult(content)
     }
+  }
+
+  private warnIfUnknownWithAddress(content: unknown): void {
+    if (typeof content !== 'object' || content === null || recordTypesOf(this.config, content).length > 0) {
+      return
+    }
+
+    const record = content as AddressRecord
+
+    if (typeof record.name !== 'string' || typeof record.url !== 'string' || this.warnedUnknownNames.has(record.name)) {
+      return
+    }
+
+    this.warnedUnknownNames.add(record.name)
+    console.warn(`${LOG_PREFIX} records named ${record.name} carry a url and match no record type, so they pass unchanged`)
   }
 
   private failureResult(content: unknown): unknown {

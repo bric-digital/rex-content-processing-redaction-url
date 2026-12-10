@@ -153,9 +153,23 @@ async function applyRules(config: REXContentProcessingRedactionUrlConfiguration,
   return withAllowMatch(unchangedResult(url, title, domain), allowMatch)
 }
 
+function unparsedAddressResult(config: REXContentProcessingRedactionUrlConfiguration, url: string, title: string): AddressResult {
+  const hasAllowList = (config.allow_lists ?? []).length > 0
+
+  if (url === '' || hasAllowList === false) {
+    return unchangedResult(url, title, '')
+  }
+
+  if (config.not_on_allowlist_behavior === 'domain_only') {
+    return domainOnlyFallbackResult('')
+  }
+
+  return notOnAllowListResult()
+}
+
 export async function resolveAddress(config: REXContentProcessingRedactionUrlConfiguration, url: string, title: string): Promise<AddressResult> {
   if (isValidUrl(url) === false) {
-    return unchangedResult(url, title, '')
+    return unparsedAddressResult(config, url, title)
   }
 
   const domain = registeredDomainOf(url)

@@ -40,6 +40,22 @@ async function processed(serviceWorker, record) {
   ), record.test_id)
 }
 
+async function warningsNaming(serviceWorker, setting) {
+  return serviceWorker.evaluate((name) => self.__warnings.filter((text) => text.includes(name)).length, setting)
+}
+
+async function collectWarnings(serviceWorker) {
+  await serviceWorker.evaluate(() => {
+    const warn = console.warn
+
+    self.__warnings = []
+    console.warn = (...args) => {
+      self.__warnings.push(args.map(String).join(' '))
+      warn(...args)
+    }
+  })
+}
+
 const DEFAULT_TYPE_CASES = [
   {
     label: 'rex-history-visit',
@@ -393,12 +409,21 @@ test.describe('states', () => {
     expect(result.domain).toBe('')
   })
 
-  test('a named list with no entries leaves the record unchanged by default', async ({ serviceWorker }) => {
+  test('a named list with no entries hides the address by default', async ({ serviceWorker }) => {
     await startWith(serviceWorker, { lists: { 'record-empty': [] }, allow_lists: ['record-empty'] })
 
-    const given = withId({ name: 'rex-browsing-visit', url: `${HIDDEN}/p`, title: 'T', domain: 'hidden.test' })
+    const result = await processed(serviceWorker, withId({ name: 'rex-browsing-visit', url: `${HIDDEN}/p`, title: 'T', domain: 'hidden.test' }))
 
-    expect(await processed(serviceWorker, given)).toEqual(given)
+    expect(result.url).toBe('CATEGORY:REDACTION_FAILED')
+    expect(result.title).toBe('')
+  })
+
+  test('a misspelled list name hides the address by default', async ({ serviceWorker }) => {
+    await startWith(serviceWorker, { lists: { 'record-allow': [listEntry('kept.test', 'ALLOWED')] }, allow_lists: ['record-alow'] })
+
+    const result = await processed(serviceWorker, withId({ name: 'rex-browsing-visit', url: `${ALLOWED}/p`, title: 'T', domain: 'kept.test' }))
+
+    expect(result.url).toBe('CATEGORY:REDACTION_FAILED')
   })
 
   test('a named list with no entries leaves the record unchanged under on_failure pass', async ({ serviceWorker }) => {
@@ -444,6 +469,18 @@ test.describe('states', () => {
     const given = withId({ name: 'something-else', url: `${HIDDEN}/p`, title: 'T' })
 
     expect(await processed(serviceWorker, given)).toEqual(given)
+  })
+
+  test('a record with an unknown name and a url warns once for that name', async ({ serviceWorker }) => {
+    await startWith(serviceWorker, ALLOW_ONLY_KEPT)
+    await collectWarnings(serviceWorker)
+
+    await processed(serviceWorker, withId({ name: 'unlisted-with-url', url: `${HIDDEN}/a` }))
+    await processed(serviceWorker, withId({ name: 'unlisted-with-url', url: `${HIDDEN}/b` }))
+    await processed(serviceWorker, withId({ name: 'unlisted-without-url', count: 1 }))
+
+    expect(await warningsNaming(serviceWorker, 'unlisted-with-url')).toBe(1)
+    expect(await warningsNaming(serviceWorker, 'unlisted-without-url')).toBe(0)
   })
 
   test('a record whose url is a number arrives unchanged', async ({ serviceWorker }) => {
@@ -600,7 +637,7 @@ test.describe('fields of a record type', () => {
 test.describe('record_types in configuration', () => {
   const record_types = [{ name: 'custom-record', fields: { url: 'address', title: 'label', domain: 'site', copies: ['address_copy'] } }]
 
-  test('replaces the defaults', async ({ serviceWorker }) => {
+  test('is used alongside the defaults', async ({ serviceWorker }) => {
     await startWith(serviceWorker, { ...ALLOW_ONLY_KEPT, record_types })
 
     const custom = await processed(serviceWorker, withId({
@@ -615,7 +652,7 @@ test.describe('record_types in configuration', () => {
 
     const givenDefault = withId({ name: 'rex-browsing-visit', url: `${HIDDEN}/p`, title: 'T', domain: 'hidden.test' })
 
-    expect(await processed(serviceWorker, givenDefault)).toEqual(givenDefault)
+    expect((await processed(serviceWorker, givenDefault)).url).toBe(NOT_ON_ALLOWLIST)
   })
 
   test('an event_name restricts the type to that event', async ({ serviceWorker }) => {
@@ -1031,22 +1068,6 @@ test.describe('not_on_allowlist_behavior', () => {
   const ALLOW_EXAMPLE_COM = { lists: { 'record-allow': [listEntry('example.com', 'ALLOWED', 'domain')] }, allow_lists: ['record-allow'] }
   const OFF_LIST_VISIT = { name: 'rex-history-visit', url: 'https://www.example.edu/p?q=1', recorded_url: 'https://www.example.edu/p?q=1', title: 'Private', domain: 'example.edu', visit_id: '1', date: 1795015358162 }
 
-  async function warningsNaming(serviceWorker, setting) {
-    return serviceWorker.evaluate((name) => self.__warnings.filter((text) => text.includes(name)).length, setting)
-  }
-
-  async function collectWarnings(serviceWorker) {
-    await serviceWorker.evaluate(() => {
-      const warn = console.warn
-
-      self.__warnings = []
-      console.warn = (...args) => {
-        self.__warnings.push(args.map(String).join(' '))
-        warn(...args)
-      }
-    })
-  }
-
   test('domain_only blanks the address, its copy and the title of a record on no allow list and keeps the registered domain', async ({ serviceWorker }) => {
     await startWith(serviceWorker, { ...ALLOW_EXAMPLE_COM, not_on_allowlist_behavior: 'domain_only' })
 
@@ -1262,6 +1283,25 @@ test.describe('a domain-only type judges the parsed hostname', () => {
 })
 
 test.describe('settings that cannot be used', () => {
+  test('record_types adds to the default record types', async ({ serviceWorker }) => {
+    await startWith(serviceWorker, { ...ALLOW_ONLY_KEPT, record_types: [{ name: 'custom-record', fields: { url: 'address' } }] })
+
+    const custom = await processed(serviceWorker, withId({ name: 'custom-record', address: `${HIDDEN}/c` }))
+    const visit = await processed(serviceWorker, withId({ name: 'rex-browsing-visit', url: `${HIDDEN}/p`, title: 'T', domain: 'hidden.test' }))
+
+    expect(custom.address).toBe(NOT_ON_ALLOWLIST)
+    expect(visit.url).toBe(NOT_ON_ALLOWLIST)
+  })
+
+  test('a configured record type replaces the default type with the same name', async ({ serviceWorker }) => {
+    await startWith(serviceWorker, { ...ALLOW_ONLY_KEPT, record_types: [{ name: 'rex-browsing-visit', fields: { url: 'url' } }] })
+
+    const result = await processed(serviceWorker, withId({ name: 'rex-browsing-visit', url: `${HIDDEN}/p`, title: 'T', domain: 'hidden.test' }))
+
+    expect(result.url).toBe(NOT_ON_ALLOWLIST)
+    expect(result.title).toBe('T')
+  })
+
   test('record_types as an empty array uses the default record types', async ({ serviceWorker }) => {
     await startWith(serviceWorker, { ...ALLOW_ONLY_KEPT, record_types: [] })
 

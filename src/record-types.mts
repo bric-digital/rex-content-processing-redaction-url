@@ -64,13 +64,23 @@ function isValidRecordType(entry: unknown): boolean {
     && isValidFields(given.fields)
 }
 
+function sameRecord(type: RecordType, other: RecordType): boolean {
+  return type.name === other.name && type.event_name === other.event_name
+}
+
+function withDefaultRecordTypes(configured: RecordType[]): RecordType[] {
+  const defaultsKept = DEFAULT_RECORD_TYPES.filter((type) => configured.some((given) => sameRecord(given, type)) === false)
+
+  return [...configured, ...defaultsKept]
+}
+
 export function recordTypesToUse(configured: unknown): RecordType[] {
   if (configured === undefined) {
     return DEFAULT_RECORD_TYPES
   }
 
   if (Array.isArray(configured) && configured.length > 0 && configured.every(isValidRecordType)) {
-    return configured as RecordType[]
+    return withDefaultRecordTypes(configured as RecordType[])
   }
 
   console.warn(`${LOG_PREFIX} record_types is not valid, using the default record types`)
