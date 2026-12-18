@@ -188,12 +188,13 @@ test.describe('Links clicked on a page', () => {
 
     const record = await persistedRecord(serviceWorker, {
       name: 'rex-page-event', event_type: 'click', tab_id: 801, url: `${HIDDEN}/page`, title: 'Page',
-      link_url: `${ALLOWED}/target`, link_text: 'Read more', link_target: '_blank',
+      link_url: `${ALLOWED}/target`, link_text: 'Read more', link_label: 'Read more about it', link_target: '_blank',
     })
 
     expect(record.url).toBe('CATEGORY:NOT_ON_ALLOWLIST')
     expect(record.link_url).toBe('CATEGORY:NOT_ON_ALLOWLIST')
     expect(record.link_text).toBe('')
+    expect(record.link_label).toBe('')
     expect(record.link_target).toBe('_blank')
   })
 
@@ -202,10 +203,11 @@ test.describe('Links clicked on a page', () => {
 
     const record = await persistedRecord(serviceWorker, {
       name: 'rex-page-event', event_type: 'click', tab_id: 802, url: `${ALLOWED}/page`, title: 'Page',
-      link_url: `${ALLOWED}/target`, link_text: 'Read more',
+      link_url: `${ALLOWED}/target`, link_text: 'Read more', link_label: 'Read more about it',
     })
 
     expect(record.link_url).toBe(`${ALLOWED}/target`)
     expect(record.link_text).toBe('Read more')
+    expect(record.link_label).toBe('Read more about it')
   })
 })

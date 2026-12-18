@@ -72,7 +72,7 @@ const DEFAULT_TYPE_CASES = [
   {
     label: 'rex-page-event',
     addressFields: ['url', 'previous_url', 'opener_url', 'link_url', 'destination_url'],
-    blankedFields: ['title', 'domain', 'link_text'],
+    blankedFields: ['title', 'domain', 'link_text', 'link_label'],
     record: {
       name: 'rex-page-event',
       event_type: 'click',
@@ -83,6 +83,7 @@ const DEFAULT_TYPE_CASES = [
       link_url: `${HIDDEN}/link`,
       destination_url: `${HIDDEN}/destination`,
       link_text: 'Click here',
+      link_label: 'Source title',
       tab_id: 9,
       date: 1795015358162,
     },
@@ -161,13 +162,14 @@ test.describe('default record types', () => {
     await startWith(serviceWorker, ALLOW_ONLY_KEPT)
 
     const result = await processed(serviceWorker, withId({
-      name: 'rex-page-event', event_type: 'click', url: `${ALLOWED}/now`, title: 'Now', link_url: `${HIDDEN}/out`, link_text: 'Out',
+      name: 'rex-page-event', event_type: 'click', url: `${ALLOWED}/now`, title: 'Now', link_url: `${HIDDEN}/out`, link_text: 'Out', link_label: 'Out label',
     }))
 
     expect(result.url).toBe(`${ALLOWED}/now`)
     expect(result.title).toBe('Now')
     expect(result.link_url).toBe(NOT_ON_ALLOWLIST)
     expect(result.link_text).toBe('')
+    expect(result.link_label).toBe('')
     expect(result.event_type).toBe('click')
     expect(result.filtered).toBe(true)
   })
@@ -1053,6 +1055,18 @@ test.describe('settings that are not valid', () => {
 
     expect(result.url).toBe(NOT_ON_ALLOWLIST)
     expect(result.link_text).toBe('L')
+  })
+
+  test('a configured record type with two text fields for one link blanks both when the link is hidden', async ({ serviceWorker }) => {
+    const links = [{ url: 'link_url', text: 'link_text' }, { url: 'link_url', text: 'link_label' }]
+
+    await startWith(serviceWorker, { ...ALLOW_ONLY_KEPT, record_types: [{ name: 'rex-page-event', fields: { url: 'url', title: 'title', domain: 'domain', other_addresses: ['link_url'], links } }] })
+
+    const result = await processed(serviceWorker, withId({ name: 'rex-page-event', url: `${ALLOWED}/now`, title: 'Now', link_url: `${HIDDEN}/out`, link_text: 'Out', link_label: 'Out label' }))
+
+    expect(result.link_url).toBe(NOT_ON_ALLOWLIST)
+    expect(result.link_text).toBe('')
+    expect(result.link_label).toBe('')
   })
 
   test('on_failure that is neither pass nor hide hides the record when a list has no entries', async ({ serviceWorker }) => {

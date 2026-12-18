@@ -33,7 +33,7 @@ A record type says which fields of a record hold addresses:
     "title": "title",
     "domain": "domain",
     "other_addresses": ["previous_url", "opener_url", "link_url", "destination_url"],
-    "links": [{ "url": "link_url", "text": "link_text" }]
+    "links": [{ "url": "link_url", "text": "link_text" }, { "url": "link_url", "text": "link_label" }]
   }
 }
 ```
